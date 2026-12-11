@@ -132,6 +132,14 @@ def run_get_patient_by_id(pid: int) -> PatientMatch | None:
     return None
 
 
+def run_patient_contact(patient_id: str) -> dict[str, str]:
+    if get_effective_data_source() != "api":
+        raise ToolError("Patient contact lookup requires the OpenEMR API data source.")
+    from openemr_mcp.repositories.fhir_api import get_patient_contact_api
+
+    return get_patient_contact_api(patient_id, get_http_client())
+
+
 def run_create_patient(
     first_name: str,
     last_name: str,

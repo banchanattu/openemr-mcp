@@ -191,6 +191,13 @@ def build_http_server(host: str, port: int, path: str) -> FastMCP:
         return _invoke_tool("openemr_patient_search", {"query": query})
 
     @mcp.tool(
+        name="openemr_patient_contact",
+        description=_tool_description("openemr_patient_contact"),
+    )
+    def openemr_patient_contact(patient_id: str) -> dict[str, str]:
+        return _invoke_tool("openemr_patient_contact", {"patient_id": patient_id})
+
+    @mcp.tool(
         name="openemr_patient_create",
         description=_tool_description("openemr_patient_create"),
     )
