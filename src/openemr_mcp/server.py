@@ -55,6 +55,15 @@ _TOOLS = [
         },
     ),
     types.Tool(
+        name="openemr_patient_contact",
+        description="Read the ZIP code, street address, and phone for an exact patient ID.",
+        inputSchema={
+            "type": "object",
+            "properties": {"patient_id": {"type": "string"}},
+            "required": ["patient_id"],
+        },
+    ),
+    types.Tool(
         name="openemr_patient_create",
         description="Create a new OpenEMR patient using the required demographic fields.",
         inputSchema={
@@ -432,6 +441,11 @@ def _dispatch(name: str, args: dict) -> Any:
         from openemr_mcp.tools.patient import run_patient_search
 
         return run_patient_search(args["query"])
+
+    if name == "openemr_patient_contact":
+        from openemr_mcp.tools.patient import run_patient_contact
+
+        return run_patient_contact(args["patient_id"])
 
     if name == "openemr_patient_create":
         from openemr_mcp.tools.patient import run_create_patient

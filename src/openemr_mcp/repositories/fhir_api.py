@@ -164,6 +164,32 @@ def get_patient_by_pid_api(pid: int, http_client: Any) -> PatientMatch | None:
     return _patient_match_from_resource(resource)
 
 
+def get_patient_contact_api(patient_id: str, http_client: Any) -> dict[str, str]:
+    # MCP search returns FHIR IDs with a leading p.
+    resource_id = patient_id.removeprefix("p")
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", resource_id):
+        raise ToolError("Invalid patient ID.")
+    resource = http_client.get_fhir(f"Patient/{resource_id}")
+    if (
+        not isinstance(resource, dict)
+        or resource.get("resourceType") != "Patient"
+        or resource.get("id") != resource_id
+    ):
+        raise ToolError("OpenEMR did not return the requested patient.")
+    addresses = [item for item in resource.get("address", []) if isinstance(item, dict)]
+    phones = [
+        item for item in resource.get("telecom", [])
+        if isinstance(item, dict) and item.get("system") == "phone" and item.get("value")
+    ]
+    address = next((item for item in addresses if item.get("use") == "home"), addresses[0] if addresses else {})
+    phone = next((item for item in phones if item.get("use") == "home"), phones[0] if phones else {})
+    return {
+        "zip": str(address.get("postalCode") or ""),
+        "address": " ".join(address.get("line") or []),
+        "phone": str(phone.get("value") or ""),
+    }
+
+
 def create_patient_api(payload: PatientCreate, http_client: Any) -> PatientMatch:
     resource = {
         "resourceType": "Patient",
