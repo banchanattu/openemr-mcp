@@ -55,12 +55,38 @@ _TOOLS = [
         },
     ),
     types.Tool(
+        name="openemr_patient_lookup",
+        description="Search OpenEMR by name and return a structured success object, including an empty list for zero results.",
+        inputSchema={
+            "type": "object",
+            "properties": {"query": {"type": "string"}},
+            "required": ["query"],
+            "additionalProperties": False,
+        },
+    ),
+    types.Tool(
         name="openemr_patient_contact",
         description="Read the ZIP code, street address, and phone for an exact patient ID.",
         inputSchema={
             "type": "object",
             "properties": {"patient_id": {"type": "string"}},
             "required": ["patient_id"],
+        },
+    ),
+    types.Tool(
+        name="openemr_patient_contact_update",
+        description="Update supplied street address, ZIP code, or home phone on a verified patient.",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "patient_id": {"type": "string"},
+                "address": {"type": "string"},
+                "zip": {"type": "string"},
+                "phone": {"type": "string"},
+                "fill_only": {"type": "boolean", "description": "Require all contact fields to still be blank before writing"},
+            },
+            "required": ["patient_id"],
+            "additionalProperties": False,
         },
     ),
     types.Tool(
@@ -79,6 +105,26 @@ _TOOLS = [
                 },
             },
             "required": ["first_name", "last_name", "date_of_birth", "birth_sex"],
+        },
+    ),
+    types.Tool(
+        name="openemr_patient_register",
+        description="Create a new OpenEMR patient with a required street address and ZIP code.",
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "address": {"type": "string", "minLength": 1, "maxLength": 255},
+                "zip": {"type": "string", "pattern": r"^[0-9]{5}(?:-[0-9]{4})?$"},
+                "first_name": {"type": "string", "description": "Patient first name"},
+                "last_name": {"type": "string", "description": "Patient last name"},
+                "date_of_birth": {"type": "string", "description": "Birth date in YYYY-MM-DD format"},
+                "birth_sex": {
+                    "type": "string",
+                    "description": "Birth sex",
+                    "enum": ["Male", "Female", "Other", "Unknown"],
+                },
+            },
+            "required": ["first_name", "last_name", "date_of_birth", "birth_sex", "address", "zip"],
         },
     ),
     types.Tool(
@@ -442,10 +488,29 @@ def _dispatch(name: str, args: dict) -> Any:
 
         return run_patient_search(args["query"])
 
+    if name == "openemr_patient_lookup":
+        from openemr_mcp.tools.patient import run_patient_lookup
+
+        return run_patient_lookup(args["query"])
+
     if name == "openemr_patient_contact":
         from openemr_mcp.tools.patient import run_patient_contact
 
         return run_patient_contact(args["patient_id"])
+
+    if name == "openemr_patient_contact_update":
+        from openemr_mcp.tools.patient import run_update_patient_contact
+
+        return run_update_patient_contact(**args)
+
+    if name == "openemr_patient_register":
+        from openemr_mcp.tools.patient import run_create_patient
+
+        return run_create_patient(
+            first_name=args["first_name"], last_name=args["last_name"],
+            date_of_birth=args["date_of_birth"], birth_sex=args["birth_sex"],
+            address=args["address"], zip=args["zip"],
+        )
 
     if name == "openemr_patient_create":
         from openemr_mcp.tools.patient import run_create_patient

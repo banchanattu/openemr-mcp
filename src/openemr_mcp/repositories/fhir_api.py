@@ -204,6 +204,10 @@ def create_patient_api(payload: PatientCreate, http_client: Any) -> PatientMatch
         "birthDate": payload.date_of_birth,
         "gender": payload.birth_sex.lower(),
     }
+    if payload.address is not None and payload.zip is not None:
+        resource["address"] = [{
+            "use": "home", "line": [payload.address], "postalCode": payload.zip,
+        }]
     created = http_client.post_fhir("Patient", resource)
     if not isinstance(created, dict):
         raise ToolError("FHIR API returned an invalid Patient create response.")
