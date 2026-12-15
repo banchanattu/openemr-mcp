@@ -22,6 +22,8 @@ class PatientCreate(BaseModel):
     last_name: str = Field(..., min_length=1, max_length=100)
     date_of_birth: str = Field(..., min_length=10, max_length=10)
     birth_sex: str = Field(..., min_length=1, max_length=20)
+    address: str | None = Field(default=None, min_length=1, max_length=255)
+    zip: str | None = Field(default=None, pattern=r"^[0-9]{5}(?:-[0-9]{4})?$")
 
 
 # ---------------------------------------------------------------------------

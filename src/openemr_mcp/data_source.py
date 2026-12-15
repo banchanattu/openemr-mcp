@@ -148,7 +148,12 @@ def get_http_client():
                 raise ToolError(f"REST API error: {exc}") from exc
 
         def post_rest(self, path: str, json_body: dict) -> dict:
-            """POST /apis/default/api/{path}"""
+            return self._write_rest("POST", path, json_body)
+
+        def put_rest(self, path: str, json_body: dict) -> dict:
+            return self._write_rest("PUT", path, json_body)
+
+        def _write_rest(self, method: str, path: str, json_body: dict) -> dict:
             import httpx
 
             base = settings.openemr_api_base_url.rstrip("/")
@@ -159,7 +164,7 @@ def get_http_client():
             headers = self._get_headers()
             headers["Content-Type"] = "application/json"
             try:
-                r = httpx.post(url, json=json_body, headers=headers, timeout=15.0)
+                r = httpx.request(method, url, json=json_body, headers=headers, timeout=15.0)
                 r.raise_for_status()
                 return r.json()
             except httpx.HTTPStatusError as exc:

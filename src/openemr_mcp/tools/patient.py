@@ -1,6 +1,8 @@
 """Patient search tool."""
 
+import re
 from datetime import date
+from uuid import UUID
 
 from openemr_mcp.data_source import get_effective_data_source, get_http_client
 from openemr_mcp.repositories._errors import ToolError
@@ -116,6 +118,24 @@ def run_patient_search(query: str) -> list[PatientMatch]:
     return [p for p in MOCK_PATIENTS if q_lower in p.full_name.lower()]
 
 
+def run_patient_lookup(query: str) -> dict:
+    """Return an explicit successful search result, including when no patients match."""
+    if get_effective_data_source() != "api":
+        raise ToolError("Patient lookup requires the OpenEMR API data source.")
+    patients = run_patient_search(query)
+    return {
+        "searchSucceeded": True,
+        "patients": [
+            {
+                "patient_id": patient.patient_id,
+                "full_name": patient.full_name,
+                "dob": patient.dob or "",
+            }
+            for patient in patients
+        ],
+    }
+
+
 def run_get_patient_by_id(pid: int) -> PatientMatch | None:
     if pid <= 0:
         return None
@@ -132,17 +152,93 @@ def run_get_patient_by_id(pid: int) -> PatientMatch | None:
     return None
 
 
+def run_patient_contact(patient_id: str) -> dict[str, str]:
+    if get_effective_data_source() != "api":
+        raise ToolError("Patient contact lookup requires the OpenEMR API data source.")
+    from openemr_mcp.repositories.fhir_api import get_patient_contact_api
+
+    return get_patient_contact_api(patient_id, get_http_client())
+
+
+def run_update_patient_contact(
+    patient_id: str,
+    address: str | None = None,
+    zip: str | None = None,
+    phone: str | None = None,
+    fill_only: bool = False,
+) -> dict[str, str]:
+    """Update only the supplied contact fields on an existing OpenEMR patient."""
+    if get_effective_data_source() != "api":
+        raise ToolError("Patient contact updates require the OpenEMR API data source.")
+    try:
+        patient_uuid = str(UUID(patient_id.removeprefix("p")))
+    except (ValueError, AttributeError) as exc:
+        raise ToolError("A valid OpenEMR patient UUID is required.") from exc
+
+    updates = {}
+    for field, column, value, pattern in (
+        ("address", "street", address, r"[^\r\n]{1,255}"),
+        ("zip", "postal_code", zip, r"[0-9]{5}(?:-[0-9]{4})?"),
+        ("phone", "phone_home", phone, r"[+0-9(). -]{7,30}"),
+    ):
+        if value is None:
+            continue
+        if not isinstance(value, str) or not re.fullmatch(pattern, value.strip()):
+            raise ToolError(f"Invalid patient {field}.")
+        if field == "phone" and len(re.sub(r"[^0-9]", "", value)) not in (10, 11):
+            raise ToolError("Invalid patient phone.")
+        updates[column] = value.strip()
+    if not updates:
+        raise ToolError("Supply at least one contact field to update.")
+
+    http_client = get_http_client()
+    path = f"patient/{patient_uuid}"
+    if fill_only:
+        current = http_client.get_rest(path)
+        record = current.get("data") if isinstance(current, dict) else None
+        if (
+            not isinstance(record, dict)
+            or current.get("validationErrors") != []
+            or current.get("internalErrors") != []
+            or record.get("uuid") != patient_uuid
+            or any(column not in record or str(record[column] or "").strip()
+                   for column in ("street", "postal_code", "phone_home", "phone_cell", "phone_biz"))
+        ):
+            raise ToolError("The patient's contact details could not be confirmed blank.")
+    result = http_client.put_rest(path, updates)
+    data = result.get("data") if isinstance(result, dict) else None
+    if (
+        not isinstance(result, dict)
+        or result.get("validationErrors") != []
+        or result.get("internalErrors") != []
+        or not isinstance(data, dict)
+        or data.get("uuid") != patient_uuid
+        or any(str(data.get(column) or "") != value for column, value in updates.items())
+    ):
+        raise ToolError("OpenEMR did not confirm the requested contact update.")
+    return {
+        "patient_id": patient_id,
+        "address": updates.get("street", ""),
+        "zip": updates.get("postal_code", ""),
+        "phone": updates.get("phone_home", ""),
+    }
+
+
 def run_create_patient(
     first_name: str,
     last_name: str,
     date_of_birth: str,
     birth_sex: str,
+    address: str | None = None,
+    zip: str | None = None,
 ) -> PatientMatch:
     payload = PatientCreate(
         first_name=_normalize_name_part(first_name, "first_name"),
         last_name=_normalize_name_part(last_name, "last_name"),
         date_of_birth=_normalize_date_of_birth(date_of_birth),
         birth_sex=_normalize_birth_sex(birth_sex),
+        address=address.strip() if address is not None else None,
+        zip=zip.strip() if zip is not None else None,
     )
     ds = get_effective_data_source()
     if ds == "api":

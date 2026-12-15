@@ -191,6 +191,36 @@ def build_http_server(host: str, port: int, path: str) -> FastMCP:
         return _invoke_tool("openemr_patient_search", {"query": query})
 
     @mcp.tool(
+        name="openemr_patient_lookup",
+        description=_tool_description("openemr_patient_lookup"),
+    )
+    def openemr_patient_lookup(query: str) -> dict[str, Any]:
+        return _invoke_tool("openemr_patient_lookup", {"query": query})
+
+    @mcp.tool(
+        name="openemr_patient_contact",
+        description=_tool_description("openemr_patient_contact"),
+    )
+    def openemr_patient_contact(patient_id: str) -> dict[str, str]:
+        return _invoke_tool("openemr_patient_contact", {"patient_id": patient_id})
+
+    @mcp.tool(
+        name="openemr_patient_contact_update",
+        description=_tool_description("openemr_patient_contact_update"),
+    )
+    def openemr_patient_contact_update(
+        patient_id: str,
+        address: str | None = None,
+        zip: str | None = None,
+        phone: str | None = None,
+        fill_only: bool = False,
+    ) -> dict[str, str]:
+        return _invoke_tool(
+            "openemr_patient_contact_update",
+            {"patient_id": patient_id, "address": address, "zip": zip, "phone": phone, "fill_only": fill_only},
+        )
+
+    @mcp.tool(
         name="openemr_patient_create",
         description=_tool_description("openemr_patient_create"),
     )
@@ -208,6 +238,20 @@ def build_http_server(host: str, port: int, path: str) -> FastMCP:
                 "date_of_birth": date_of_birth,
                 "birth_sex": birth_sex,
             },
+        )
+
+    @mcp.tool(
+        name="openemr_patient_register",
+        description=_tool_description("openemr_patient_register"),
+    )
+    def openemr_patient_register(
+        first_name: str, last_name: str, date_of_birth: str, birth_sex: str,
+        address: str, zip: str,
+    ) -> PatientMatch:
+        return _invoke_tool(
+            "openemr_patient_register",
+            {"first_name": first_name, "last_name": last_name, "date_of_birth": date_of_birth,
+             "birth_sex": birth_sex, "address": address, "zip": zip},
         )
 
     @mcp.tool(
